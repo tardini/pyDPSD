@@ -30,9 +30,9 @@ while (hour < 19):
         if nsp.status:
             logger.warning('NSP shotfile for shot %d exists already, writing no new shotfile' %nshot)
         else:
-            setup_d['io']['Shots'] = lastshot 
+            setup_d['io']['shot'] = lastshot 
             dpsd_run.DPSD(setup_d)
-            setup_d['io']['Shots'] = lastshot - 1
+            setup_d['io']['shot'] = lastshot - 1
             dpsd_run.DPSD(setup_d)
     except:
         logger.error('Problems writing shotfile for #%d' %nshot)

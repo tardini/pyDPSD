@@ -5,12 +5,13 @@ __version__ = '0.0.1'
 __date__    = '29.03.2022'
 
 import os, sys, logging, webbrowser, json
+from pathlib import Path
 
-from PyQt5.QtWidgets import QMainWindow, QWidget, QApplication, QGridLayout, QMenu, QAction, QLabel, QPushButton, QLineEdit, QCheckBox, QSpinBox, QDoubleSpinBox, QFileDialog, QRadioButton, QButtonGroup, QTabWidget, QVBoxLayout
+from PyQt5.QtWidgets import QMainWindow, QWidget, QApplication, QGridLayout, QMenu, QAction, QLabel, QPushButton, QLineEdit, QCheckBox, QSpinBox, QDoubleSpinBox, QFileDialog, QRadioButton, QButtonGroup, QTabWidget, QVBoxLayout, QComboBox
 from PyQt5.QtGui import QPixmap, QIcon
 from PyQt5.QtCore import Qt, QRect, QSize, QLocale
 import numpy as np
-import dpsdRun, dpsd_run, plot_dpsd, plot_pulses
+import dpsd_run, plot_dpsd, plot_pulses
 try:
     import aug_sfutils as sf
 except:
@@ -27,10 +28,10 @@ logger = logging.getLogger('dpsd')
 logger.addHandler(hnd)
 logger.setLevel(logging.INFO)
 
-dpsd_dir = os.path.dirname(os.path.realpath(__file__))
+dpsd_dir = Path(__file__).resolve().parent
 
 
-class DPSD(QMainWindow):
+class DPSD_GUI(QMainWindow):
 
 
     def __init__(self):
@@ -158,7 +159,7 @@ class DPSD(QMainWindow):
             self.setup_init = json.load(fjson)
 
         self.gui = {}
-        for node in self.setup_init.keys():
+        for node in self.setup_init:
             self.gui[node] = {}
         user = os.getenv('USER')
 
@@ -333,7 +334,7 @@ class DPSD(QMainWindow):
 
         for node, val1 in json_d.items():
             for key, vald in val1.items():
-                if key not in self.gui[node].keys():
+                if key not in self.gui[node]:
                     continue
                 widget = self.gui[node][key]
                 if isinstance(widget, QCheckBox):
@@ -379,8 +380,20 @@ class DPSD(QMainWindow):
     def run(self):
 
         dpsd_dic = self.gui2json()
-#        self.dp = dpsdRun.DPSD(dpsd_dic)
-        self.dp = dpsd_run.DPSD(dpsd_dic)
+
+        io_d = dpsd_dic['io']
+        HAfile = io_d['HA*.dat file'].strip()
+        if HAfile != '':
+            self.dp = dpsd_run.DPSD(dpsd_dic, HAfile=Path(HAfile), check_md5=True)
+        else:
+            n_shots = np.atleast_1d(eval(str(io_d['Shots'])))
+            for nshot in n_shots:
+                logger.info(nshot)
+                dpsd_dic['shot'] = nshot
+                self.dp = dpsd_run.DPSD(dpsd_dic, check_md5=True)
+                if 'Write shotfiles' in io_d:
+                    if self.dp.status and io_d['Write shotfiles']:
+                        self.dp.sfwrite(exp=io_d['Shotfile exp'], force=io_d['Force SF write'])
         logger.info('Done calculation')
 
 
@@ -430,5 +443,5 @@ if __name__ == '__main__':
 
 
     app = QApplication(sys.argv)
-    main = DPSD()
+    main = DPSD_GUI()
     app.exec_()

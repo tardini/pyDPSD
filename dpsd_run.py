@@ -1,4 +1,4 @@
-import sys, os, logging, time, shutil
+import re, logging, time, shutil
 
 import numpy as np
 import numba as nb
@@ -9,6 +9,7 @@ logger = logging.getLogger('dpsd.run')
 
 sig1d = ['time', 'neut1', 'neut2', 'gamma1', 'gamma2', 'led', 'pileup']
 dpsd_dir = Path(__file__).resolve().parent
+nesp_root = Path('/shares/experiments/aug-rawfiles/NSP')
 
 @nb.njit
 def slice_trapz(a, bnd_l, bnd_r):
@@ -124,32 +125,19 @@ def PileUpDet(nfront, ntail, nthres, front_led, tail_led, flags, pulses):
 class DPSD:
 
 
-    def __init__(self, dic_in, t_ranges=None, nesp_root=Path('/shares/experiments/aug-rawfiles/NSP')):
-
-        self.status = True
+    def __init__(self, dic_in, HAfile=None, t_ranges=None, check_md5=False):
 
         self.setup = dic_in
-        io_d = dic_in['io']
-        HAfile = io_d['HA*.dat file'].strip()
-        if HAfile != '':
-            self.run(Path(HAfile), t_ranges=t_ranges)
+        if HAfile is None:
+             sshot = f'{dic_in["shot"]:05d}'
+             shot100 = sshot[:3]
+             HAfile = nesp_root / shot100 / sshot / f'HA_{sshot}.dat'
+             if not HAfile.is_file():
+                 HAfile = nesp_root / shot100 / f'HA_{sshot}.dat'
+             self.nshot = dic_in["shot"]
         else:
-            n_shots = np.atleast_1d(eval(str(io_d['Shots'])))
-            for nshot in n_shots:
-                logger.info(nshot)
-                self.nshot = int(nshot)
-                sshot = f'{nshot:05d}'
-                shot100 = sshot[:3]
-                HAfile = nesp_root / shot100 / sshot / f'HA_{sshot}.dat'
-                if not HAfile.is_file():
-                    HAfile = nesp_root / shot100 / f'HA_{sshot}.dat'
-                self.run(HAfile, t_ranges=t_ranges, check_md5=True)
-                if 'Write shotfiles' in io_d.keys():
-                    if self.status and io_d['Write shotfiles']:
-                        self.sfwrite(exp=io_d['Shotfile exp'], force=io_d['Force SF write'])
-
-
-    def run(self, HAfile, t_ranges=None, check_md5=False):
+            match = re.search(r'\d+', HAfile.stem)
+            self.nshot = int(match.group()) if match else None
 
         nxCh = self.setup['separation']['#bins Pulse Height']
         nyCh = self.setup['separation']['#bins Pulse Shape']
@@ -299,7 +287,7 @@ class DPSD:
             logger.info('%s %d', spec, np.sum(self.flg[spec]))
 
 # Move to 1/s units
-        for spec in self.cnt.keys():
+        for spec in self.cnt:
             self.cnt[spec] /= self.setup['setup']['Time step']
 
         total = self.cnt['neut1'] + self.cnt['gamma1'] + self.cnt['led']
