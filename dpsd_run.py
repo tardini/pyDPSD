@@ -129,12 +129,12 @@ class DPSD:
 
         self.setup = dic_in
         if HAfile is None:
-             sshot = f'{dic_in["shot"]:05d}'
+             sshot = f'{self.setup["io"]["shot"]:05d}'
              shot100 = sshot[:3]
              HAfile = nesp_root / shot100 / sshot / f'HA_{sshot}.dat'
              if not HAfile.is_file():
                  HAfile = nesp_root / shot100 / f'HA_{sshot}.dat'
-             self.nshot = dic_in["shot"]
+             self.nshot = self.setup["io"]["shot"]
         else:
             match = re.search(r'\d+', HAfile.stem)
             self.nshot = int(match.group()) if match else None
@@ -173,7 +173,7 @@ class DPSD:
         n_timebins = int((self.time[-1] - self.time[0])/self.setup['setup']['Time step'])
         n_led = int((self.time[-1] - self.time[0])/self.setup['led']['LED time sampling'])
 
-        self.cnt = {'time': self.time[0] + self.setup['setup']['Time step']*(0.5 + np.arange(n_timebins))}
+        self.time_cnt = self.time[0] + self.setup['setup']['Time step']*(0.5 + np.arange(n_timebins))
         self.time_led = self.time[0] + self.setup['led']['LED time sampling']*(0.5 + np.arange(n_led))
 
         self.winlen = ha.winlen[tind]
@@ -300,7 +300,6 @@ class DPSD:
     def sfwrite(self, exp='augd', force=False):
 
         import aug_sfutils as sf
-        from aug_sfutils import sfhmod
 
         diag = 'NSP'
         nsp = sf.SFREAD('NSP', self.nshot, exp=exp)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 
-import sys, time, os, logging, json
+import time, logging, json
+from pathlib import Path
 import dpsd_run
 import aug_sfutils as sf
 
@@ -11,8 +12,8 @@ logger = logging.getLogger('DPSDon')
 logger.addHandler(hnd)
 logger.setLevel(logging.INFO)
 
-dpsd_dir = os.path.dirname(os.path.realpath(__file__))
-f_json = '%s/settings/shot.json' %dpsd_dir
+dpsd_dir = Path(__file__).resolve().parent
+f_json = dpsd_dir / 'settings/shot.json'
 with open(f_json) as fjson:
     setup_d = json.load(fjson)
 
@@ -28,14 +29,14 @@ while (hour < 19):
     try:
         nsp = sf.SFREAD(lastshot, 'NSP')
         if nsp.status:
-            logger.warning('NSP shotfile for shot %d exists already, writing no new shotfile' %nshot)
+            logger.warning('NSP shotfile for shot %d exists already, writing no new shotfile', nsp.shot)
         else:
             setup_d['io']['shot'] = lastshot 
             dpsd_run.DPSD(setup_d)
             setup_d['io']['shot'] = lastshot - 1
             dpsd_run.DPSD(setup_d)
     except:
-        logger.error('Problems writing shotfile for #%d' %nshot)
+        logger.error('Problems writing shotfile for #%d', nsp.shot)
 
     time.sleep(60)
 
