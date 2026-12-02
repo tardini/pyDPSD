@@ -22,7 +22,7 @@ for nshot in (101, 102, 103, 104, 105, 107):
     dp[nshot] = dpsd_run.DPSD(setup_d)
 
 for nshot in (101, 102, 103, 104, 105, 107):
-    dt = dp[nshot].time_cnt[-1] - dp[nshot].time_cnt[0]
+    dt = dp[nshot].cnt['time'][-1] - dp[nshot].cnt['time'][0]
     total1 = np.sum(dp[nshot].cnt['neut1'])
     total2 = np.sum(dp[nshot].cnt['neut2'])
     rate = total2/dt
@@ -42,9 +42,9 @@ for nshot in (101, 102, 103, 104, 105, 107):
     plt.title('Count rates %d' %nshot)
     plt.xlabel('Time [s]')
     plt.ylabel('Neutron count [1/s]')
-    plt.plot(dp[nshot].time_cnt, dp[nshot].cnt['neut1'] , label='Neut')
-    plt.plot(dp[nshot].time_cnt, dp[nshot].cnt['gamma1'], label='Gamma')
-    plt.plot(dp[nshot].time_cnt, dp[nshot].cnt['neut2'] , label='Neut2')
+    plt.plot(dp[nshot].cnt['time'], dp[nshot].cnt['neut1'] , label='Neut')
+    plt.plot(dp[nshot].cnt['time'], dp[nshot].cnt['gamma1'], label='Gamma')
+    plt.plot(dp[nshot].cnt['time'], dp[nshot].cnt['neut2'] , label='Neut2')
     plt.legend()
     plt.savefig('neut%d.pdf' %nshot)
 plt.show()

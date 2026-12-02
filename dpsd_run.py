@@ -173,7 +173,8 @@ class DPSD:
         n_timebins = int((self.time[-1] - self.time[0])/self.setup['setup']['Time step'])
         n_led = int((self.time[-1] - self.time[0])/self.setup['led']['LED time sampling'])
 
-        self.time_cnt = self.time[0] + self.setup['setup']['Time step']*(0.5 + np.arange(n_timebins))
+        self.cnt = {}
+        self.cnt['time'] = self.time[0] + self.setup['setup']['Time step']*(0.5 + np.arange(n_timebins))
         self.time_led = self.time[0] + self.setup['led']['LED time sampling']*(0.5 + np.arange(n_led))
 
         self.winlen = ha.winlen[tind]

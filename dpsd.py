@@ -389,7 +389,7 @@ class DPSD_GUI(QMainWindow):
             n_shots = np.atleast_1d(eval(str(io_d['Shots'])))
             for nshot in n_shots:
                 logger.info(nshot)
-                dpsd_dic['shot'] = nshot
+                dpsd_dic['io']['shot'] = nshot
                 self.dp = dpsd_run.DPSD(dpsd_dic, check_md5=True)
                 if 'Write shotfiles' in io_d:
                     if self.dp.status and io_d['Write shotfiles']:
