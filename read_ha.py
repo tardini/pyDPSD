@@ -95,7 +95,7 @@ class READ_HA:
 
         win_start = boundaries[ind_ok] + 4
 
-        data = data.astype(np.int16)
+        data = data.astype(np.int32)
         data -= 32768
         (ind_neg, ) = np.where(data > 8192)
         data[ind_neg] -= 16384
