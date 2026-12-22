@@ -1,9 +1,11 @@
-import re, logging, time, shutil
-
+import re
+import logging
+import shutil
+from pathlib import Path
 import numpy as np
 import numba as nb
+
 import read_ha
-from pathlib import Path
 
 logger = logging.getLogger('dpsd.run')
 
@@ -144,7 +146,6 @@ class DPSD:
         dxCh = np.float32(nxCh)/np.float32(self.setup['separation']['Marker'])
 
         min_winlen = max(self.setup['peak']['Baseline start'], self.setup['peak']['Baseline end'])
-        print(type(min_winlen), type(self.setup['setup']['#samples for analysis']))
         ha = read_ha.READ_HA(HAfile, check_md5=check_md5, min_winlen=min_winlen, max_winlen=self.setup['setup']['#samples for analysis'])
         self.status = ha.status
         if not self.status:

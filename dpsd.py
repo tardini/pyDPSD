@@ -181,6 +181,13 @@ class DPSD_GUI(QMainWindow):
             input_layout.addWidget(self.gui[node][key], jrow, 1, 1, 3)
             jrow += 1
 
+        key = 'Check md5'
+        self.gui[node][key] = QCheckBox(key)
+        input_layout.addWidget(self.gui[node][key], jrow, 0, 1, 2)
+        if self.setup_init[node][key]:
+            self.gui[node][key].setChecked(True)
+        jrow += 1
+
         key = 'Write shotfiles'
         if 'aug_sfutils' in sys.modules:
             self.gui[node][key] = QCheckBox(key)
@@ -383,14 +390,15 @@ class DPSD_GUI(QMainWindow):
 
         io_d = dpsd_dic['io']
         HAfile = io_d['HA*.dat file'].strip()
+        md5_flag=io_d['Check md5']
         if HAfile != '':
-            self.dp = dpsd_run.DPSD(dpsd_dic, HAfile=Path(HAfile), check_md5=True)
+            self.dp = dpsd_run.DPSD(dpsd_dic, HAfile=Path(HAfile), check_md5=md5_flag)
         else:
             n_shots = np.atleast_1d(eval(str(io_d['Shots'])))
             for nshot in n_shots:
                 logger.info(nshot)
                 dpsd_dic['io']['shot'] = nshot
-                self.dp = dpsd_run.DPSD(dpsd_dic, check_md5=True)
+                self.dp = dpsd_run.DPSD(dpsd_dic, check_md5=md5_flag)
                 if 'Write shotfiles' in io_d:
                     if self.dp.status and io_d['Write shotfiles']:
                         self.dp.sfwrite(exp=io_d['Shotfile exp'], force=io_d['Force SF write'])
