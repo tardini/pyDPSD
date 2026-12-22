@@ -4,7 +4,6 @@ import numpy as np
 
 try:
     from PyQt5.QtWidgets import QWidget, QTabWidget, QVBoxLayout, QGridLayout, QPushButton, QLabel, QProgressBar, QSlider
-    from PyQt5.QtGui import QPixmap, QIcon
     from PyQt5.QtCore import Qt, QRect, QSize
     matplotlib.use('Qt5Agg')
     from matplotlib.backends.backend_qt5agg import FigureCanvasQTAgg as FigureCanvas
@@ -69,16 +68,19 @@ class plotWindow(QWidget):
 
         tbar.setFixedHeight(yicon)
 
-# Icons
+# Symbols instead of gif icons
         dum_lbl  = QLabel(200*' ')
         fmap = {'play': self.play, 'forward': self.forward, \
             'backward': self.backward, 'pause': self.pause}
+        sym = {'backward': ('▐◀', 'Previous pulse'), 'play': ('▶', 'Play'),
+               'forward': ('▶▌', 'Next pulse')}
 
         self.but = {}
         for jpos, lbl in enumerate(['backward', 'play', 'forward']):
-            self.but[lbl] = QPushButton()
-            self.but[lbl].setIcon(QIcon('%s/%s.gif' %(dpsd_dir, lbl)))
-            self.but[lbl].setIconSize(QSize(xicon, yicon))
+            self.but[lbl] = QPushButton(sym[lbl][0])
+            self.but[lbl].setToolTip(sym[lbl][1])
+            self.but[lbl].setFixedSize(QSize(xicon, yicon))
+            self.but[lbl].setStyleSheet('font-size: %dpx; font-weight: bold' %int(yicon*0.28))
             self.but[lbl].clicked.connect(fmap[lbl])
             tbar_grid.addWidget(self.but[lbl], 0, jpos)
         tbar_grid.addWidget(dum_lbl, 0, jpos+1)
@@ -110,14 +112,16 @@ class plotWindow(QWidget):
 
 
     def pause(self):
-        self.but['play'].setIcon(QIcon('%s/play.gif' %dpsd_dir))
+        self.but['play'].setText('▶')
+        self.but['play'].setToolTip('Play')
         self.but['play'].disconnect()
         self.but['play'].clicked.connect(self.play)
         self.stop = True
 
     def play(self):
         self.stop = False
-        self.but['play'].setIcon(QIcon('%s/pause.gif' %dpsd_dir))
+        self.but['play'].setText('‖')
+        self.but['play'].setToolTip('Pause')
         self.but['play'].disconnect()
         self.but['play'].clicked.connect(self.pause)
         while self.jt < self.nt-1 and not self.stop:

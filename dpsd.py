@@ -376,10 +376,7 @@ class DPSD_GUI(QMainWindow):
         out_dic = self.gui2json()
         ftmp = QFileDialog.getSaveFileName(self, 'Save file', \
             '%s/settings' %dpsd_dir, "json files (*.json)")
-        if qt5:
-            f_json = ftmp[0]
-        else:
-            f_json = str(ftmp)
+        f_json = ftmp[0]
         with open(f_json, 'w') as fjson:
             fjson.write(json.dumps(out_dic))
 

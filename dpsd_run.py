@@ -39,9 +39,10 @@ def led_correction(dtled, dxCh, led_ref, time, totalintegral, flg_led):
         jled = tled[jpul]
         if jled > jled_old:
             if LEDamount > 0:
-                pmgain[jled] = dxCh*np.float32(LEDsumm)/np.float32(LEDamount)
+# Store at the bin that was just measured: jled can reach n_led, which is out of bounds
+                pmgain[jled_old] = dxCh*np.float32(LEDsumm)/np.float32(LEDamount)
                 if LEDsumm > 0:
-                    LEDcoeff = np.float32(led_ref)/pmgain[jled]
+                    LEDcoeff = np.float32(led_ref)/pmgain[jled_old]
             pulseheight[jtmark: jpul] *= LEDcoeff
             jtmark = jpul
             LEDsumm = 0
@@ -124,6 +125,29 @@ def PileUpDet(nfront, ntail, nthres, front_led, tail_led, flags, pulses):
     return flg_peaks
 
 
+@nb.njit
+def sat_flags(pulse_len, pulses, sat_high, sat_low):
+# Row-wise saturation flags, evaluated only within the actual pulse length.
+# Beyond pulse_len the rows are zero padded; after baseline subtraction the
+# padding sits at -baseline and would fake low-level saturations.
+    n_pulses = pulses.shape[0]
+    flg_sat = np.zeros(n_pulses, dtype=np.float64)
+    for jpul in range(n_pulses):
+        mx = pulses[jpul, 0]
+        mn = mx
+        for j in range(1, pulse_len[jpul]):
+            v = pulses[jpul, j]
+            if v > mx:
+                mx = v
+            if v < mn:
+                mn = v
+        if mx > sat_high:
+            flg_sat[jpul] = 1
+        if mn < sat_low:
+            flg_sat[jpul] = 2
+    return flg_sat
+
+
 class DPSD:
 
 
@@ -152,10 +176,11 @@ class DPSD:
             return
 
         if t_ranges is None:
-            if self.setup['setup']['End time'] <= 0:
-                self.setup['setup']['End time'] = ha.t_events[-1] # Take all time events
-            (tind, ) = np.where((ha.t_events >= self.setup['setup']['Start time']) & (ha.t_events <= self.setup['setup']['End time']))
-            self.dt = self.setup['setup']['End time'] - self.setup['setup']['Start time']
+            end_time = self.setup['setup']['End time']
+            if end_time <= 0:
+                end_time = ha.t_events[-1] # Take all time events
+            (tind, ) = np.where((ha.t_events >= self.setup['setup']['Start time']) & (ha.t_events <= end_time))
+            self.dt = end_time - self.setup['setup']['Start time']
         else: # Force time ranges (make sure they don't overlap!)
             depth = lambda L: isinstance(L, list) and max(map(depth, L))+1 # list depth
             if depth(t_ranges) == 1:
@@ -167,12 +192,22 @@ class DPSD:
                 tind = np.append(tind, ind)
                 self.dt += t_ran[1] - t_ran[0]
 
+        if tind.shape[0] == 0:
+            logger.error('No pulses within the selected time range(s)')
+            self.status = False
+            return
+
         self.time = ha.t_events[tind]
         logger.info('Start time = %8.4f', self.time[0]) 
         logger.info('End time = %8.4f', self.time[-1]) 
         n_pulses = len(self.time)
         n_timebins = int((self.time[-1] - self.time[0])/self.setup['setup']['Time step'])
         n_led = int((self.time[-1] - self.time[0])/self.setup['led']['LED time sampling'])
+        if n_timebins < 1:
+            logger.error('Time step %g s exceeds the selected time span %g s',
+                         self.setup['setup']['Time step'], self.time[-1] - self.time[0])
+            self.status = False
+            return
 
         self.cnt = {}
         self.cnt['time'] = self.time[0] + self.setup['setup']['Time step']*(0.5 + np.arange(n_timebins))
@@ -180,9 +215,6 @@ class DPSD:
 
         self.winlen = ha.winlen[tind]
         pulses = ha.pulses[tind]
-
-# Initialise
-        self.flg_peaks = np.zeros(n_pulses)
 
 # =========== 
 # Time loop
@@ -195,26 +227,22 @@ class DPSD:
         maxpos = np.argmax(pulses, axis=1)
         pulse_max = np.max(pulses, axis=1)
 
-        max_LG = np.minimum(maxpos + self.setup['peak']['Long gate' ], self.winlen)
-        max_SG = np.minimum(maxpos + self.setup['peak']['Short gate'], self.winlen)
         tof_win_len = self.setup['setup']['#samples for analysis']
+        pulse_len = np.minimum(self.winlen, tof_win_len)
+# Gates must stay within the analysed window: the pulse array is only tof_win_len wide
+        max_LG = np.minimum(maxpos + self.setup['peak']['Long gate' ], pulse_len)
+        max_SG = np.minimum(maxpos + self.setup['peak']['Short gate'], pulse_len)
         sat_high = float(self.setup['peak']['Saturation upper limit'])
         sat_low  = float(self.setup['peak']['Saturation lower limit'])
-        pulse_len = np.minimum(self.winlen, tof_win_len)
-        pulse_baseend = pulse_len - self.setup['peak']['Baseline end']
 
         logger.info('Baseline subtraction')
         self.pulses = pulses.astype(np.float32)
         baseline = Baseline(self.setup['peak']['Baseline start'], self.setup['peak']['Baseline end'], pulse_len, self.pulses)
         self.pulses -= baseline[:, None]
 
-# Saturation detection
+# Saturation detection (within the pulse only: the zero padding sits at -baseline)
         logger.info('Saturation detection')
-        (ind_sat_high, ) = np.where(np.max(self.pulses, axis=1) > sat_high)
-        (ind_sat_low, )  = np.where(np.min(self.pulses, axis=1) < sat_low )
-        flg_sat   = np.zeros(n_pulses)
-        flg_sat[ind_sat_high] = 1
-        flg_sat[ind_sat_low]  = 2
+        flg_sat = sat_flags(pulse_len, self.pulses, sat_high, sat_low)
 
         logger.info('Baseline conditioned 2') 
 
@@ -277,13 +305,12 @@ class DPSD:
         self.event_type[self.flg['led']]    = 3
 
         cnt_list = ('neut1', 'gamma1', 'led', 'pileup', 'sat', 'phys', 'DD', 'DT')
-        nxCh = self.setup['separation']['#bins Pulse Height']
 
         self.phs = {}
 
         for spec in cnt_list:
             cnt, tedges = np.histogram(self.time[self.flg[spec]], bins=n_timebins, range=[self.cnt['time'][0]-0.5*self.setup['setup']['Time step'], self.cnt['time'][-1]+0.5*self.setup['setup']['Time step']])
-            phs, edges = np.histogram(np.float32(nxCh)/np.float32(self.setup['separation']['Marker'])*self.TotalIntegral[self.flg[spec]], bins=nxCh, range=[-0.5, nxCh + 0.5])
+            phs, edges = np.histogram(dxCh*self.TotalIntegral[self.flg[spec]], bins=nxCh, range=[-0.5, nxCh + 0.5])
             self.cnt[spec] = cnt.astype(np.float32)
             self.phs[spec] = phs.astype(np.float32)/self.dt
             logger.info('%s %d', spec, np.sum(self.flg[spec]))
@@ -293,8 +320,8 @@ class DPSD:
             self.cnt[spec] /= self.setup['setup']['Time step']
 
         total = self.cnt['neut1'] + self.cnt['gamma1'] + self.cnt['led']
-# Assuming pile-ups are all 2 events per window
-        pup_frac = 1 + 2.*self.cnt['pileup']/total
+# Assuming pile-ups are all 2 events per window; bins without n/g/led events stay uncorrected
+        pup_frac = 1 + 2.*np.divide(self.cnt['pileup'], total, out=np.zeros_like(self.cnt['pileup']), where=total > 0)
         self.cnt['neut2' ] = pup_frac*self.cnt['neut1'] 
         self.cnt['gamma2'] = pup_frac*self.cnt['gamma1']
 
