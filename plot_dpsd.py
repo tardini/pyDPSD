@@ -15,7 +15,7 @@ except:
     from matplotlib.backends.backend_qt4agg import FigureCanvasQTAgg as FigureCanvas
     from matplotlib.backends.backend_qt4agg import NavigationToolbar2QT as NavigationToolbar
 
-import matplotlib.pylab as plt
+import matplotlib.pyplot as plt
 from matplotlib.patches import Rectangle
 
 fsize   = 8
@@ -64,11 +64,11 @@ def fig_pha(dpsd, color='#c00000'):
     nbins = [sep_d['#bins Pulse Height'], sep_d['#bins Pulse Shape']]
     ranges = [[-0.5, nbins[0]+0.5], [-0.5, nbins[1]+0.5]]
     hpha, xedges, yedges = np.histogram2d(dpsd.PulseHeight, dpsd.PulseShape, bins=nbins, range=ranges)
-    hpha = np.flipud(np.rot90(hpha))
+    hpha = hpha.T
     hpha[hpha == 0] = np.nan
     plt.xlim([0, nbins[0]])
     plt.ylim([0, nbins[1]])
-    plt.pcolormesh(xedges, yedges, np.log10(hpha), cmap=matplotlib.cm.jet)
+    plt.pcolormesh(xedges, yedges, np.log10(hpha), cmap='jet')
     cbar = plt.colorbar()
 
     xknot = sep_d['Bin line1 -> line2']
@@ -95,7 +95,7 @@ def fig_pha(dpsd, color='#c00000'):
     return fig_pha
 
 
-def fig_phs(dpsd, color='#c00000', ymax=2, titles=None):
+def fig_phs(dpsd):
 
     fig_phs = plt.figure(figsize=fig_size, dpi=100)
 
@@ -116,7 +116,7 @@ def fig_phs(dpsd, color='#c00000', ymax=2, titles=None):
     return fig_phs
 
 
-def fig_cnt(dpsd, color='#c00000', ymax=2, titles=None):
+def fig_cnt(dpsd):
 
     fig_cnt = plt.figure(figsize=fig_size, dpi=100)
 

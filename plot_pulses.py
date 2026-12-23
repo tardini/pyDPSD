@@ -15,13 +15,7 @@ except:
     from matplotlib.backends.backend_qt4agg import FigureCanvasQTAgg as FigureCanvas
     from matplotlib.backends.backend_qt4agg import NavigationToolbar2QT as NavigationToolbar
 
-import matplotlib.pylab as plt
-from matplotlib.patches import Rectangle
 from matplotlib.figure import Figure
-
-fsize   = 8
-titsize = 10
-lblsize = 10
 
 dpsd_dir = os.path.dirname(os.path.realpath(__file__))
 

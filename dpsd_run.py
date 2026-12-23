@@ -55,20 +55,18 @@ def led_correction(dtled, dxCh, led_ref, time, totalintegral, flg_led):
 
     return pmgain, pulseheight
 
-@nb.njit
-def BaselineCond2(bl_start, max_diff, pulses, pulse_len, maxpos, max_lg):
 
+@nb.njit
+def BaselineCond(bl_start, max_diff, pulses, pulse_len, maxpos, max_lg):
     n_pulses = maxpos.shape[0]
     pulse_basestart = pulse_len - bl_start
     blstart_h = bl_start//2
     totalintegral = np.zeros(n_pulses, dtype=np.float32)
 
     for jpul in range(n_pulses):
-        newpulse_len = 0
         pulse = pulses[jpul]
+        newpulse_len = pulse_len[jpul] - blstart_h
         if pulse_basestart[jpul] >= maxpos[jpul]:
-            newpulse_len = pulse_len[jpul] - blstart_h
-        else:
             aver1 = np.mean(pulse[:bl_start])
             for j in range(maxpos[jpul], pulse_basestart[jpul]):
                 aver2 = np.mean(pulse[j: j+bl_start])
@@ -78,8 +76,6 @@ def BaselineCond2(bl_start, max_diff, pulses, pulse_len, maxpos, max_lg):
                     else:
                         newpulse_len = j + blstart_h
                     break
-                if (j == pulse_basestart[jpul] - 1) :
-                    newpulse_len = pulse_len[jpul] - blstart_h
         for j in range(1, newpulse_len-1):
             totalintegral[jpul] += pulse[j]
         totalintegral[jpul] += 0.5*(pulse[0] + pulse[newpulse_len-1])
@@ -244,9 +240,9 @@ class DPSD:
         logger.info('Saturation detection')
         flg_sat = sat_flags(pulse_len, self.pulses, sat_high, sat_low)
 
-        logger.info('Baseline conditioned 2') 
+        logger.info('Baseline conditioned') 
 
-        self.TotalIntegral = BaselineCond2(self.setup['peak']['Baseline start'], self.setup['peak']['Maximum difference'], self.pulses, pulse_len, maxpos, max_LG)
+        self.TotalIntegral = BaselineCond(self.setup['peak']['Baseline start'], self.setup['peak']['Maximum difference'], self.pulses, pulse_len, maxpos, max_LG)
         self.ShortIntegral = slice_trapz(self.pulses, maxpos, max_SG)
         self.LongIntegral  = slice_trapz(self.pulses, maxpos, max_LG)
         ind3 = np.where(self.LongIntegral > 0)[0]
