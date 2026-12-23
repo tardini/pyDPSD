@@ -350,6 +350,8 @@ class DPSD_GUI(QMainWindow):
                     for but in widget.buttons():
                         if but.text() == vald:
                             but.setChecked(True)
+                elif isinstance(widget, (QSpinBox, QDoubleSpinBox)):
+                    widget.setValue(vald)
                 elif isinstance(widget, QLineEdit):
                     if vald:
                         widget.setText(str(vald))
@@ -365,6 +367,8 @@ class DPSD_GUI(QMainWindow):
         ftmp = QFileDialog.getOpenFileName(self, 'Open file', \
             '%s/settings' %dpsd_dir, "json files (*.json)")
         f_json = ftmp[0]
+        if not f_json:
+            return
 
         with open(f_json) as fjson:
             setup_d = json.load(fjson)
@@ -377,6 +381,8 @@ class DPSD_GUI(QMainWindow):
         ftmp = QFileDialog.getSaveFileName(self, 'Save file', \
             '%s/settings' %dpsd_dir, "json files (*.json)")
         f_json = ftmp[0]
+        if not f_json:
+            return
         with open(f_json, 'w') as fjson:
             fjson.write(json.dumps(out_dic))
 
@@ -391,7 +397,11 @@ class DPSD_GUI(QMainWindow):
         if HAfile != '':
             self.dp = dpsd_run.DPSD(dpsd_dic, HAfile=Path(HAfile), check_md5=md5_flag)
         else:
-            n_shots = np.atleast_1d(eval(str(io_d['Shots'])))
+            try:
+                n_shots = np.atleast_1d(eval(str(io_d['Shots'])))
+            except Exception:
+                logger.error('Invalid Shots field: %s', io_d['Shots'])
+                return
             for nshot in n_shots:
                 logger.info(nshot)
                 dpsd_dic['io']['shot'] = nshot
@@ -406,6 +416,9 @@ class DPSD_GUI(QMainWindow):
 
         if not hasattr(self, 'dp'):
             logger.error('Run code before plotting')
+            return
+        if not self.dp.status:
+            logger.error('Run failed, nothing to plot')
             return
 
         self.wid = plot_dpsd.plotWindow()
@@ -428,6 +441,9 @@ class DPSD_GUI(QMainWindow):
 
         if not hasattr(self, 'dp'):
             logger.error('Run code before plotting')
+            return
+        if not self.dp.status:
+            logger.error('Run failed, no pulses to plot')
             return
 
         self.pul = plot_pulses.plotWindow(self.dp)

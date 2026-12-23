@@ -8,7 +8,7 @@ with open(f_json) as fjson:
     setup_d = json.load(fjson)
 
 nshot = 29795
-setup_d['io']['Shots'] = nshot
+setup_d['io']['shot'] = nshot
 
 #2nd harmonic
 

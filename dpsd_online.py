@@ -39,8 +39,8 @@ while (hour < 19):
             dp2 = dpsd_run.DPSD(setup_d)
             if dp2.status:
                 dp2.sfwrite()
-    except:
-        logger.error('Problems writing shotfile for #%d', nsp.shot)
+    except Exception:
+        logger.error('Problems writing shotfile for #%d', lastshot)
 
     time.sleep(60)
 

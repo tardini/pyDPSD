@@ -94,7 +94,7 @@ class plotWindow(QWidget):
         self.ax = {}
         self.line = {}
         self.nt, self.xlen = self.dp.pulses.shape
-        self.slider.setMaximum(self.nt)
+        self.slider.setMaximum(self.nt - 1)
         for j in range(4):
             self.ax[j] = self.fig_pul.add_subplot(2, 2, j + 1)
             self.ax[j].set_xlim([0, self.xlen])
